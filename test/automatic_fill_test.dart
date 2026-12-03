@@ -103,6 +103,70 @@ void main() {
     expect(widget.maxAutomaticFillPages, 3);
   });
 
+  for (final addsRows in [true, false]) {
+    testWidgets(
+      'a fast iOS fling follows a growing grid (addsRows=$addsRows)',
+      (tester) async {
+        final store = RecordingFirestore();
+        final controller = ScrollController();
+        List<TestDocument> docs(int start) => [
+              for (var i = start; i < start + 15; i++) TestDocument('items/$i'),
+            ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Align(
+              child: SizedBox(
+                width: 350,
+                height: 610,
+                child: PaginateFirestore(
+                  scrollController: controller,
+                  query: store.query,
+                  itemsPerPage: 15,
+                  itemBuilderType: PaginateBuilderType.gridView,
+                  header: const SliverToBoxAdapter(
+                    child: SizedBox(height: 250),
+                  ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 3,
+                    crossAxisSpacing: 3,
+                  ),
+                  itemBuilder: (_, items, index) => Text(items[index].id),
+                ),
+              ),
+            ),
+          ),
+        );
+        store.requests.single.respond(docs(0));
+        await tester.pumpAndSettle();
+        await tester.fling(
+          find.byType(CustomScrollView),
+          const Offset(0, -110),
+          7000,
+        );
+        for (var frame = 0; frame < 130; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (store.requests.length == 2 &&
+              !store.requests[1].result.isCompleted) {
+            store.requests[1].respond(
+              addsRows ? docs(15) : docs(0).reversed.toList(),
+            );
+          }
+          if (store.requests.length == 3 &&
+              !store.requests[2].result.isCompleted) {
+            store.requests[2].respond([]);
+          }
+        }
+        expect(controller.position.extentAfter, closeTo(0, .5));
+        expect(store.requests, hasLength(addsRows ? 3 : 2));
+        await tester.pumpWidget(const SizedBox());
+        controller.dispose();
+      },
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
+  }
+
   testWidgets('automatic filling never flashes the manual button between pages',
       (tester) async {
     final store = RecordingFirestore();

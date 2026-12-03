@@ -145,6 +145,7 @@ class _PaginateFirestoreState extends State<PaginateFirestore> {
   bool _automaticFillStopped = false;
   bool _scrollGestureAllowed = false;
   bool _scrollRequestAllowed = false;
+  ({double extent, int itemCount})? _gridAtScrollRequest;
   bool _paginationCheckScheduled = false;
   double _availableViewportExtent = double.infinity;
   List<ChangeNotifier> _attachedListeners = [];
@@ -167,6 +168,11 @@ class _PaginateFirestoreState extends State<PaginateFirestore> {
             setState(() {});
           }
         }
+        if (notification is ScrollEndNotification ||
+            notification is UserScrollNotification &&
+                notification.direction != ScrollDirection.reverse) {
+          _gridAtScrollRequest = null;
+        }
         if (notification is UserScrollNotification) {
           _scrollGestureAllowed =
               notification.direction == ScrollDirection.reverse &&
@@ -175,6 +181,7 @@ class _PaginateFirestoreState extends State<PaginateFirestore> {
         }
         if (notification is ScrollStartNotification &&
             notification.dragDetails != null) {
+          _gridAtScrollRequest = null;
           _scrollGestureAllowed =
               _nextPageRequest == null && !_cubit!.isFetching;
         }
@@ -184,15 +191,26 @@ class _PaginateFirestoreState extends State<PaginateFirestore> {
                 (notification.scrollDelta ?? 0) > 0 ||
             notification is OverscrollNotification &&
                 notification.overscroll > 0;
+        final metrics = notification.metrics;
+        final previousGrid = _gridAtScrollRequest;
+        final state = _cubit!.state;
+        // A single fling can traverse the rows from a completed page. Only
+        // continue at the new bottom after scrolling past the previous one.
+        final reachedNewGridEnd = previousGrid != null &&
+            state is PaginationLoaded &&
+            state.documentSnapshots.length > previousGrid.itemCount &&
+            widget.itemBuilderType == PaginateBuilderType.gridView &&
+            metrics.maxScrollExtent > previousGrid.extent + .5 &&
+            metrics.pixels > previousGrid.extent + .5 &&
+            metrics.extentAfter <= .5;
         if (movingToEnd &&
-            _scrollGestureAllowed &&
+            (_scrollGestureAllowed || reachedNewGridEnd) &&
             _nextPageRequest == null &&
             !_cubit!.isFetching &&
             notification.metrics.extentAfter <=
                 notification.metrics.viewportDimension * .2) {
-          // Consume this scroll action, including its ballistic updates. A fast
-          // no-growth response must not turn a continuing fling into a loop.
           _scrollGestureAllowed = false;
+          _gridAtScrollRequest = null;
           _scheduleScrollRequest();
         }
         return false;
@@ -213,6 +231,7 @@ class _PaginateFirestoreState extends State<PaginateFirestore> {
             _automaticFillStopped = true;
             _scrollRequestAllowed = false;
             _scrollGestureAllowed = false;
+            _gridAtScrollRequest = null;
           }
           if (state is PaginationLoaded) {
             _lastLoadedState = state;
@@ -376,6 +395,7 @@ class _PaginateFirestoreState extends State<PaginateFirestore> {
     _automaticFillStopped = false;
     _scrollRequestAllowed = false;
     _scrollGestureAllowed = false;
+    _gridAtScrollRequest = null;
     _showManualLoadMore = false;
   }
 
@@ -428,6 +448,13 @@ class _PaginateFirestoreState extends State<PaginateFirestore> {
         scrollRequested &&
         position.extentAfter <= position.viewportDimension * .2) {
       _automaticFillStopped = true;
+      if (widget.itemBuilderType == PaginateBuilderType.gridView &&
+          position.isScrollingNotifier.value) {
+        _gridAtScrollRequest = (
+          extent: position.maxScrollExtent,
+          itemCount: state.documentSnapshots.length,
+        );
+      }
       _fetchNextPage();
       return;
     }
