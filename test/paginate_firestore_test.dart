@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paginate_firestore/bloc/pagination_cubit.dart';
 import 'package:paginate_firestore/bloc/pagination_listeners.dart';
@@ -13,6 +13,7 @@ void main() {
     List<ChangeNotifier>? listeners,
     ScrollController? controller,
     void Function(PaginationLoaded)? onLoaded,
+    ThemeData? theme,
     int pageSize = 2,
     String loadMoreLabel = 'Load more',
     bool isLive = false,
@@ -50,6 +51,7 @@ void main() {
               SizedBox(height: 100, child: Text(docs[index].reference.path)),
     );
     return MaterialApp(
+      theme: theme,
       home: Scaffold(
         body:
             outerScroll ? SingleChildScrollView(child: pagination) : pagination,
@@ -99,6 +101,44 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       filter.dispose();
       controller.dispose();
+    });
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('default controls inherit the $brightness Material theme',
+        (tester) async {
+      final store = RecordingFirestore();
+      final primary =
+          brightness == Brightness.dark ? Colors.white : Colors.black;
+      final theme = ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.grey,
+          brightness: brightness,
+        ).copyWith(primary: primary),
+      );
+
+      void checkLoader() {
+        final spinner = find.byType(CircularProgressIndicator);
+        expect(spinner, findsOneWidget);
+        expect(Theme.of(tester.element(spinner)).colorScheme.primary, primary);
+      }
+
+      await tester.pumpWidget(buildWidget(store, theme: theme));
+      checkLoader();
+      store.requests.single.respond([
+        TestDocument('items/a'),
+        TestDocument('items/b'),
+      ]);
+      await tester.pump();
+      await tester.pump();
+      checkLoader();
+      store.requests.last.respond([
+        TestDocument('items/c'),
+        TestDocument('items/d'),
+      ]);
+      await tester.pumpAndSettle();
+      final label = tester.element(find.text('Load more'));
+      expect(DefaultTextStyle.of(label).style.color, primary);
     });
   }
 

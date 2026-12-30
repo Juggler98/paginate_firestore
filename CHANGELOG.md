@@ -1,3 +1,8 @@
+## Unreleased
+
+- Use `material_ui` for pagination controls and the example app. Requires
+  Flutter 3.47 and Dart 3.13 or newer.
+
 ## 1.0.3+1
 
 - Updates dependencies

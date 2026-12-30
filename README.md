@@ -16,6 +16,9 @@
 
 ## Setup
 
+Requires Flutter 3.47 or newer and Dart 3.13 or newer. Use `material_ui` for the
+host app's Material theme so the default loaders and the Load more button inherit it.
+
 Use the same setup used for `cloud_firestore` package (or follow [this](https://pub.dev/packages/cloud_firestore#setup)).
 
 ## Usage

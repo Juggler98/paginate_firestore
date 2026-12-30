@@ -13,12 +13,11 @@ class PaginationCubit extends Cubit<PaginationState> {
     this._limit,
     this._startAfterDocument, {
     this.isLive = false,
-    bool includeMetadataChanges = false,
+    this._includeMetadataChanges = false,
     this.options,
     this.itemsGlobalLimit,
     this.isAllItemsLive = true,
-  })  : _includeMetadataChanges = includeMetadataChanges,
-        assert(_limit > 0),
+  })  : assert(_limit > 0),
         assert(itemsGlobalLimit == null || itemsGlobalLimit >= 0),
         super(PaginationInitial());
 

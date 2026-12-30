@@ -7,7 +7,7 @@ import 'package:cloud_firestore_platform_interface/cloud_firestore_platform_inte
     as platform;
 import 'package:cloud_firestore_platform_interface/src/method_channel/method_channel_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paginate_firestore/bloc/pagination_cubit.dart';
@@ -74,7 +74,7 @@ void main() {
       PaginateFirestore(
         query: query,
         itemBuilderType: PaginateBuilderType.listView,
-        itemBuilder: (_, __, ___) => const SizedBox(height: 100),
+        itemBuilder: (_, _, _) => const SizedBox(height: 100),
         onLoaded: onLoaded,
       );
 
